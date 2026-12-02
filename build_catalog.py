@@ -80,8 +80,14 @@ def build():
                     "description": ch["snippet"]["description"][:300],
                     "thumb": best_thumb(ch["snippet"]["thumbnails"]), "videos": videos})
         print(f"{ch['snippet']['title']}: {len(videos)} videos kept of {len(ids)}")
+    path = ROOT / "docs" / "catalog.json"
+    try:
+        if json.loads(path.read_text()).get("channels") == out:
+            print("catalog unchanged"); return
+    except FileNotFoundError:
+        pass
     cat = {"generated": datetime.datetime.now(datetime.UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z", "channels": out}
-    (ROOT / "docs" / "catalog.json").write_text(json.dumps(cat, separators=(",", ":")))
+    path.write_text(json.dumps(cat, separators=(",", ":")))
 
 if __name__ == "__main__":
     build()
