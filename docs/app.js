@@ -30,7 +30,7 @@ function showHome(chId) {
   const sel = chans.find(c => c.id === chId) || null;
   const all = chans.flatMap(c => c.videos.map(v => ({ ...v, ch: c })))
                    .sort((x, y) => y.published.localeCompare(x.published));
-  app.innerHTML = `<h1>Find a tutorial</h1><p class="muted">Only channels your parents approved.</p>
+  app.innerHTML = `<h1>Learn something new</h1><p class="muted">The Casal family video library. Only channels Mom and Dad approved.</p>
     <input type="search" id="q" placeholder="Search videos…" value="${esc(homeQuery)}">
     <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">All</a>` +
     chans.map(c => `<a class="chip ${sel && sel.id === c.id ? "on" : ""}" href="#/c/${c.id}">${esc(c.title)}</a>`).join("") +

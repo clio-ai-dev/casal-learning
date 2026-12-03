@@ -1,4 +1,4 @@
-# Casal Learning
+# CasalTube
 
 A distraction-free YouTube page for kids: only videos from parent-approved channels.
 
