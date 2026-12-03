@@ -35,8 +35,30 @@ function showHome(chId) {
     <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">All</a>` +
     chans.map(c => `<a class="chip ${sel && sel.id === c.id ? "on" : ""}" href="#/c/${c.id}">${esc(c.title)}</a>`).join("") +
     `</div><h2 id="count"></h2><div class="grid" id="vids"></div><div id="more"></div>`;
+  const card = v => `<a class="card" href="#/v/${v.id}">
+      <img loading="lazy" src="${esc(v.thumb)}" alt=""><div class="t">${esc(v.title)}</div>
+      <div class="m">${esc(v.ch.title)} · ${fmt(v.duration)} · ${v.published}</div></a>`;
+  const row = (title, link, vids) => `<section class="row"><div class="rowhead"><h2>${title}</h2>${link}</div>
+      <div class="shelf">${vids.map(card).join("")}</div></section>`;
+  const drawRows = () => {
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const fresh = chans.flatMap(c => c.videos.filter(v => v.published >= weekAgo).slice(0, 2).map(v => ({ ...v, ch: c })))
+                       .sort((x, y) => y.published.localeCompare(x.published));
+    const latest = fresh.length ? fresh : chans.flatMap(c => c.videos.slice(0, 2).map(v => ({ ...v, ch: c })))
+                       .sort((x, y) => y.published.localeCompare(x.published));
+    let html = row(fresh.length ? "✨ New this week" : "✨ Latest from every channel", "", latest);
+    for (const c of chans)
+      html += row(esc(c.title), `<a class="seeall" href="#/c/${c.id}">See all ${c.videos.length} →</a>`,
+                  c.videos.slice(0, 10).map(v => ({ ...v, ch: c })));
+    document.getElementById("count").textContent = "";
+    document.getElementById("vids").className = "";
+    document.getElementById("vids").innerHTML = html;
+    document.getElementById("more").innerHTML = "";
+  };
   const draw = () => {
     const words = homeQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!sel && !words.length) return drawRows();
+    document.getElementById("vids").className = "grid";
     const list = all.filter(v => (!sel || v.ch.id === sel.id) && words.every(w => v.title.toLowerCase().includes(w)));
     document.getElementById("count").textContent = (words.length ? "Results" : "Most recent") + ` · ${list.length} videos`;
     document.getElementById("vids").innerHTML = list.slice(0, shown).map(v => `<a class="card" href="#/v/${v.id}">
