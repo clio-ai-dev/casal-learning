@@ -19,39 +19,41 @@ function stopPlayer() { if (player && player.destroy) { try { player.destroy(); 
 function route() {
   stopPlayer();
   const [, page, id] = location.hash.split("/");
-  if (page === "c") return showChannel(id);
+  if (page === "c") return showHome(id);
   if (page === "v") return showVideo(id);
   showHome();
 }
 
-function showHome() {
-  app.innerHTML = `<h1>Channels</h1><p class="muted">Pick a channel to start learning.</p><div class="grid">` +
-    catalog.channels.map(ch => `<a class="card chan" href="#/c/${ch.id}"><img src="${esc(ch.thumb)}" alt="">
-      <div><div class="t" style="padding:0">${esc(ch.title)}</div><div class="m" style="padding:4px 0 0">${ch.videos.length} videos</div></div></a>`).join("") +
-    `</div>`;
-}
-
-function showChannel(id) {
-  const ch = catalog.channels.find(c => c.id === id);
-  if (!ch) return showHome();
-  app.innerHTML = `<a class="back" href="#/">← All channels</a><h1>${esc(ch.title)}</h1>
-    <input type="search" id="q" placeholder="Search ${esc(ch.title)} videos…"><div class="grid" id="vids"></div>`;
-  const draw = q => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = ch.videos.filter(v => words.every(w => v.title.toLowerCase().includes(w)));
-    document.getElementById("vids").innerHTML = list.map(v => `<a class="card" href="#/v/${v.id}">
+let homeQuery = "", shown = 48;
+function showHome(chId) {
+  const chans = catalog.channels;
+  const sel = chans.find(c => c.id === chId) || null;
+  const all = chans.flatMap(c => c.videos.map(v => ({ ...v, ch: c })))
+                   .sort((x, y) => y.published.localeCompare(x.published));
+  app.innerHTML = `<h1>Find a tutorial</h1><p class="muted">Only channels your parents approved.</p>
+    <input type="search" id="q" placeholder="Search videos…" value="${esc(homeQuery)}">
+    <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">All</a>` +
+    chans.map(c => `<a class="chip ${sel && sel.id === c.id ? "on" : ""}" href="#/c/${c.id}">${esc(c.title)}</a>`).join("") +
+    `</div><h2 id="count"></h2><div class="grid" id="vids"></div><div id="more"></div>`;
+  const draw = () => {
+    const words = homeQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = all.filter(v => (!sel || v.ch.id === sel.id) && words.every(w => v.title.toLowerCase().includes(w)));
+    document.getElementById("count").textContent = (words.length ? "Results" : "Most recent") + ` · ${list.length} videos`;
+    document.getElementById("vids").innerHTML = list.slice(0, shown).map(v => `<a class="card" href="#/v/${v.id}">
       <img loading="lazy" src="${esc(v.thumb)}" alt=""><div class="t">${esc(v.title)}</div>
-      <div class="m">${fmt(v.duration)} · ${v.published}</div></a>`).join("") || `<p class="muted">No videos match.</p>`;
+      <div class="m">${esc(v.ch.title)} · ${fmt(v.duration)} · ${v.published}</div></a>`).join("") || `<p class="muted">No videos match.</p>`;
+    document.getElementById("more").innerHTML = list.length > shown ? `<button id="mb" style="margin:20px auto;display:block">Show more</button>` : "";
+    const mb = document.getElementById("mb"); if (mb) mb.onclick = () => { shown += 48; draw(); };
   };
-  document.getElementById("q").addEventListener("input", e => draw(e.target.value));
-  draw("");
+  document.getElementById("q").addEventListener("input", e => { homeQuery = e.target.value; shown = 48; draw(); });
+  draw();
 }
 
 function showVideo(id) {
   const hit = allowed.get(id);
   if (!hit) { app.innerHTML = `<p class="muted">That video isn't on the approved list.</p><a class="btn" href="#/">Back</a>`; return; }
   const { video, channel } = hit;
-  app.innerHTML = `<a class="back" href="#/c/${channel.id}">← ${esc(channel.title)}</a>
+  app.innerHTML = `<a class="back" href="#/">← All videos</a>
     <div class="player" id="wrap"><div id="yt"></div></div><h1 style="margin-top:16px">${esc(video.title)}</h1>`;
   // Plain iframe + postMessage (no youtube.com/iframe_api script, which Family Safety would block).
   const params = new URLSearchParams({ enablejsapi: 1, rel: 0, autoplay: 0, loop: 0, iv_load_policy: 3,
@@ -71,7 +73,7 @@ function showVideo(id) {
     if (state === 0) {   // ended: cover YouTube's end-screen suggestions
       stopPlayer();
       document.getElementById("wrap").innerHTML =
-        `<div class="done">✅ All done!<a class="btn" href="#/c/${channel.id}">Back to ${esc(channel.title)}</a></div>`;
+        `<div class="done">✅ All done!<a class="btn" href="#/">Back to videos</a></div>`;
     }
   }
   window.addEventListener("message", onMsg);
