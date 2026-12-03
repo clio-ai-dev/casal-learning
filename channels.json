@@ -1,3 +1,10 @@
 [
-  {"handle": "@GDevelopApp", "note": "Game engine tutorials. Added 2026-12-02."}
+  {
+    "handle": "@GDevelopApp",
+    "note": "Game engine tutorials. Added 2026-12-02."
+  },
+  {
+    "handle": "@grabbitt",
+    "note": "Grant Abbitt, Blender/game art tutorials. Added 2026-12-03."
+  }
 ]
