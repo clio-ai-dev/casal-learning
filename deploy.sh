@@ -12,7 +12,9 @@ git push -q "https://x-access-token:${CLIO_GITHUB_TOKEN}@github.com/clio-ai-dev/
 # publish to the clioai.dev home page
 SITE="$HOME/repos/clio-ai-dev.github.io"
 git -C "$SITE" pull -q --rebase "https://x-access-token:${CLIO_GITHUB_TOKEN}@github.com/clio-ai-dev/clio-ai-dev.github.io.git" main
-cp docs/index.html docs/app.js docs/catalog.json "$SITE/"
+cp docs/app.js docs/catalog.json "$SITE/"
+V=$(md5sum docs/app.js | cut -c1-8)
+sed "s#src=\"app.js[^\"]*\"#src=\"app.js?v=$V\"#" docs/index.html > "$SITE/index.html"
 git -C "$SITE" add index.html app.js catalog.json
 if ! git -C "$SITE" diff --cached --quiet; then
   git -C "$SITE" -c user.name="Clio" -c user.email="clio-ai-dev@users.noreply.github.com" commit -qm "Update Casal Learning catalog $(date -u +%F)"
