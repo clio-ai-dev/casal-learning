@@ -14,5 +14,9 @@
   {
     "handle": "@WhiteBoxLearning1",
     "note": "WhiteBox Learning STEM design (gliders, rockets). Added 2026-12-03."
+  },
+  {
+    "handle": "@microsoftmakecode",
+    "note": "Microsoft MakeCode (Arcade, micro:bit). Added 2026-12-03."
   }
 ]
