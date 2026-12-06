@@ -37,11 +37,12 @@
   .seeall { color:var(--accent); text-decoration:none; font-size:14px; white-space:nowrap; }
   .shelf { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(220px, 260px); gap:14px; overflow-x:auto; padding-bottom:8px; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
   .shelf .card { scroll-snap-align:start; }
+  .lang { margin-left:auto; background:transparent; border:1px solid #2c3356; color:var(--text); padding:6px 14px; font-size:14px; border-radius:999px; }
   .back { color:var(--muted); text-decoration:none; display:inline-block; margin-bottom:14px; }
 </style>
 </head>
 <body>
-<header><a href="#/">▶️ CasalTube</a></header>
+<header><a href="#/">▶️ CasalTube</a><button id="lang" class="lang">Español</button></header>
 <main id="app">Loading…</main>
 <script src="app.js"></script>
 </body>

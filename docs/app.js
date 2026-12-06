@@ -1,5 +1,18 @@
 // Casal Learning: only videos from parent-approved channels. No recommendations, no autoplay, no comments.
 const app = document.getElementById("app");
+const I18N = {
+  en: { tagline:"Learn it. Make it.", search:"Search videos…", all:"All", newWeek:"✨ New this week", latest:"✨ Latest from every channel",
+        results:"Results", recent:"Most recent", videos:"videos", more:"Show more", seeAll:"See all", none:"No videos match.",
+        blocked:"That video isn't on the approved list.", back:"Back", allVideos:"← All videos", done:"✅ All done!", backVideos:"Back to videos" },
+  es: { tagline:"Apréndelo. Créalo.", search:"Buscar videos…", all:"Todos", newWeek:"✨ Nuevos esta semana", latest:"✨ Lo último de cada canal",
+        results:"Resultados", recent:"Más recientes", videos:"videos", more:"Ver más", seeAll:"Ver los", none:"Ningún video coincide.",
+        blocked:"Ese video no está en la lista aprobada.", back:"Volver", allVideos:"← Todos los videos", done:"✅ ¡Terminaste!", backVideos:"Volver a los videos" }
+};
+let lang = localStorage.getItem("lang") || "en";
+const T = k => I18N[lang][k];
+function setLang(l) { lang = l; localStorage.setItem("lang", l); document.documentElement.lang = l; paintLang(); route(); }
+function paintLang() { const b = document.getElementById("lang"); if (b) b.textContent = lang === "en" ? "Español" : "English"; }
+
 let catalog = null, player = null;
 const allowed = new Map(); // videoId -> {video, channel}
 
@@ -30,9 +43,9 @@ function showHome(chId) {
   const sel = chans.find(c => c.id === chId) || null;
   const all = chans.flatMap(c => c.videos.map(v => ({ ...v, ch: c })))
                    .sort((x, y) => y.published.localeCompare(x.published));
-  app.innerHTML = `<h1 style="margin-bottom:16px">Learn it. Make it.</h1>
-    <input type="search" id="q" placeholder="Search videos…" value="${esc(homeQuery)}">
-    <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">All</a>` +
+  app.innerHTML = `<h1 style="margin-bottom:16px">${T("tagline")}</h1>
+    <input type="search" id="q" placeholder="${T("search")}" value="${esc(homeQuery)}">
+    <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">${T("all")}</a>` +
     chans.map(c => `<a class="chip ${sel && sel.id === c.id ? "on" : ""}" href="#/c/${c.id}">${esc(c.title)}</a>`).join("") +
     `</div><h2 id="count"></h2><div class="grid" id="vids"></div><div id="more"></div>`;
   const card = v => `<a class="card" href="#/v/${v.id}">
@@ -46,9 +59,9 @@ function showHome(chId) {
                        .sort((x, y) => y.published.localeCompare(x.published));
     const latest = fresh.length ? fresh : chans.flatMap(c => c.videos.slice(0, 2).map(v => ({ ...v, ch: c })))
                        .sort((x, y) => y.published.localeCompare(x.published));
-    let html = row(fresh.length ? "✨ New this week" : "✨ Latest from every channel", "", latest);
+    let html = row(fresh.length ? T("newWeek") : T("latest"), "", latest);
     for (const c of chans)
-      html += row(esc(c.title), `<a class="seeall" href="#/c/${c.id}">See all ${c.videos.length} →</a>`,
+      html += row(esc(c.title), `<a class="seeall" href="#/c/${c.id}">${T("seeAll")} ${c.videos.length} →</a>`,
                   c.videos.slice(0, 10).map(v => ({ ...v, ch: c })));
     document.getElementById("count").textContent = "";
     document.getElementById("vids").className = "";
@@ -60,11 +73,11 @@ function showHome(chId) {
     if (!sel && !words.length) return drawRows();
     document.getElementById("vids").className = "grid";
     const list = all.filter(v => (!sel || v.ch.id === sel.id) && words.every(w => v.title.toLowerCase().includes(w)));
-    document.getElementById("count").textContent = (words.length ? "Results" : "Most recent") + ` · ${list.length} videos`;
+    document.getElementById("count").textContent = (words.length ? T("results") : T("recent")) + ` · ${list.length} ${T("videos")}`;
     document.getElementById("vids").innerHTML = list.slice(0, shown).map(v => `<a class="card" href="#/v/${v.id}">
       <img loading="lazy" src="${esc(v.thumb)}" alt=""><div class="t">${esc(v.title)}</div>
-      <div class="m">${esc(v.ch.title)} · ${fmt(v.duration)} · ${v.published}</div></a>`).join("") || `<p class="muted">No videos match.</p>`;
-    document.getElementById("more").innerHTML = list.length > shown ? `<button id="mb" style="margin:20px auto;display:block">Show more</button>` : "";
+      <div class="m">${esc(v.ch.title)} · ${fmt(v.duration)} · ${v.published}</div></a>`).join("") || `<p class="muted">${T("none")}</p>`;
+    document.getElementById("more").innerHTML = list.length > shown ? `<button id="mb" style="margin:20px auto;display:block">${T("more")}</button>` : "";
     const mb = document.getElementById("mb"); if (mb) mb.onclick = () => { shown += 48; draw(); };
   };
   document.getElementById("q").addEventListener("input", e => { homeQuery = e.target.value; shown = 48; draw(); });
@@ -73,9 +86,9 @@ function showHome(chId) {
 
 function showVideo(id) {
   const hit = allowed.get(id);
-  if (!hit) { app.innerHTML = `<p class="muted">That video isn't on the approved list.</p><a class="btn" href="#/">Back</a>`; return; }
+  if (!hit) { app.innerHTML = `<p class="muted">${T("blocked")}</p><a class="btn" href="#/">${T("back")}</a>`; return; }
   const { video, channel } = hit;
-  app.innerHTML = `<a class="back" href="#/">← All videos</a>
+  app.innerHTML = `<a class="back" href="#/">${T("allVideos")}</a>
     <div class="player" id="wrap"><div id="yt"></div></div><h1 style="margin-top:16px">${esc(video.title)}</h1>`;
   // Plain iframe + postMessage (no youtube.com/iframe_api script, which Family Safety would block).
   const params = new URLSearchParams({ enablejsapi: 1, rel: 0, autoplay: 0, loop: 0, iv_load_policy: 3,
@@ -95,11 +108,13 @@ function showVideo(id) {
     if (state === 0) {   // ended: cover YouTube's end-screen suggestions
       stopPlayer();
       document.getElementById("wrap").innerHTML =
-        `<div class="done">✅ All done!<a class="btn" href="#/">Back to videos</a></div>`;
+        `<div class="done">${T("done")}<a class="btn" href="#/">${T("backVideos")}</a></div>`;
     }
   }
   window.addEventListener("message", onMsg);
 }
 
 window.addEventListener("hashchange", route);
+document.documentElement.lang = lang; paintLang();
+document.getElementById("lang").onclick = () => setLang(lang === "en" ? "es" : "en");
 load();
