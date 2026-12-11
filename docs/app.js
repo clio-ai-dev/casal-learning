@@ -3,10 +3,10 @@ const app = document.getElementById("app");
 const I18N = {
   en: { tagline:"Learn it. Make it.", search:"Search videos…", all:"All", newWeek:"✨ New this week", latest:"✨ Latest from every channel",
         results:"Results", recent:"Most recent", videos:"videos", more:"Show more", seeAll:"See all", none:"No videos match.",
-        blocked:"That video isn't on the approved list.", back:"Back", allVideos:"← All videos", done:"✅ All done!", backVideos:"Back to videos" },
+        blocked:"That video isn't on the approved list.", back:"Back", allVideos:"← All videos", done:"✅ All done!", backVideos:"Back to videos", tabVideos:"Videos", tabPlaylists:"Playlists", lessons:"lessons", next:"Next lesson ▶", backChannel:"←" },
   es: { tagline:"Apréndelo. Créalo.", search:"Buscar videos…", all:"Todos", newWeek:"✨ Nuevos esta semana", latest:"✨ Lo último de cada canal",
         results:"Resultados", recent:"Más recientes", videos:"videos", more:"Ver más", seeAll:"Ver los", none:"Ningún video coincide.",
-        blocked:"Ese video no está en la lista aprobada.", back:"Volver", allVideos:"← Todos los videos", done:"✅ ¡Terminaste!", backVideos:"Volver a los videos" }
+        blocked:"Ese video no está en la lista aprobada.", back:"Volver", allVideos:"← Todos los videos", done:"✅ ¡Terminaste!", backVideos:"Volver a los videos", tabVideos:"Videos", tabPlaylists:"Listas", lessons:"lecciones", next:"Siguiente lección ▶", backChannel:"←" }
 };
 let lang = localStorage.getItem("lang") || "en";
 const T = k => I18N[lang][k];
@@ -32,13 +32,14 @@ function stopPlayer() { if (player && player.destroy) { try { player.destroy(); 
 function route() {
   stopPlayer();
   const [, page, id] = location.hash.split("/");
-  if (page === "c") return showHome(id);
-  if (page === "v") return showVideo(id);
+  if (page === "c") return showHome(id, location.hash.split("/")[3]);
+  if (page === "p") return showPlaylist(id);
+  if (page === "v") return showVideo(id, location.hash.split("/")[3]);
   showHome();
 }
 
 let homeQuery = "", shown = 48;
-function showHome(chId) {
+function showHome(chId, tab) {
   const chans = catalog.channels;
   const sel = chans.find(c => c.id === chId) || null;
   const all = chans.flatMap(c => c.videos.map(v => ({ ...v, ch: c })))
@@ -47,7 +48,7 @@ function showHome(chId) {
     <input type="search" id="q" placeholder="${T("search")}" value="${esc(homeQuery)}">
     <div class="chips"><a class="chip ${sel ? "" : "on"}" href="#/">${T("all")}</a>` +
     chans.map(c => `<a class="chip ${sel && sel.id === c.id ? "on" : ""}" href="#/c/${c.id}">${esc(c.title)}</a>`).join("") +
-    `</div><h2 id="count"></h2><div class="grid" id="vids"></div><div id="more"></div>`;
+    `</div>${sel && (sel.playlists || []).length ? `<div class="tabs"><a class="tab ${tab === "pl" ? "" : "on"}" href="#/c/${sel.id}">${T("tabVideos")}</a><a class="tab ${tab === "pl" ? "on" : ""}" href="#/c/${sel.id}/pl">${T("tabPlaylists")} (${sel.playlists.length})</a></div>` : ""}<h2 id="count"></h2><div class="grid" id="vids"></div><div id="more"></div>`;
   const card = v => `<a class="card" href="#/v/${v.id}">
       <img loading="lazy" src="${esc(v.thumb)}" alt=""><div class="t">${esc(v.title)}</div>
       <div class="m">${esc(v.ch.title)} · ${fmt(v.duration)} · ${v.published}</div></a>`;
@@ -71,6 +72,15 @@ function showHome(chId) {
   const draw = () => {
     const words = homeQuery.toLowerCase().split(/\s+/).filter(Boolean);
     if (!sel && !words.length) return drawRows();
+    if (sel && tab === "pl" && !words.length) {
+      document.getElementById("vids").className = "grid";
+      document.getElementById("count").textContent = "";
+      document.getElementById("more").innerHTML = "";
+      document.getElementById("vids").innerHTML = sel.playlists.map(pl => `<a class="card" href="#/p/${pl.id}">
+        <img loading="lazy" src="${esc(pl.thumb)}" alt=""><div class="t">${esc(pl.title)}</div>
+        <div class="m">📚 ${pl.videos.length} ${T("lessons")}</div></a>`).join("");
+      return;
+    }
     document.getElementById("vids").className = "grid";
     const list = all.filter(v => (!sel || v.ch.id === sel.id) && words.every(w => v.title.toLowerCase().includes(w)));
     document.getElementById("count").textContent = (words.length ? T("results") : T("recent")) + ` · ${list.length} ${T("videos")}`;
@@ -84,11 +94,31 @@ function showHome(chId) {
   draw();
 }
 
-function showVideo(id) {
+function findPlaylist(pid) {
+  for (const c of catalog.channels) for (const pl of (c.playlists || [])) if (pl.id === pid) return { pl, ch: c };
+  return null;
+}
+function showPlaylist(pid) {
+  const hit = findPlaylist(pid);
+  if (!hit) return showHome();
+  const { pl, ch } = hit;
+  app.innerHTML = `<a class="back" href="#/c/${ch.id}/pl">← ${esc(ch.title)}</a><h1>${esc(pl.title)}</h1>
+    <p class="muted">📚 ${pl.videos.length} ${T("lessons")}</p><div class="list">` +
+    pl.videos.map((vid, i) => { const v = allowed.get(vid).video;
+      return `<a class="item" href="#/v/${vid}/${pl.id}"><span class="n">${i + 1}</span><img loading="lazy" src="${esc(v.thumb)}" alt="">
+        <div><div class="t" style="padding:0">${esc(v.title)}</div><div class="m" style="padding:4px 0 0">${fmt(v.duration)}</div></div></a>`; }).join("") + `</div>`;
+}
+
+function showVideo(id, pid) {
   const hit = allowed.get(id);
   if (!hit) { app.innerHTML = `<p class="muted">${T("blocked")}</p><a class="btn" href="#/">${T("back")}</a>`; return; }
   const { video, channel } = hit;
-  app.innerHTML = `<a class="back" href="#/">${T("allVideos")}</a>
+  const ctx = pid ? findPlaylist(pid) : null;
+  const pos = ctx ? ctx.pl.videos.indexOf(id) : -1;
+  const nextId = pos >= 0 ? ctx.pl.videos[pos + 1] : null;
+  const backHtml = ctx ? `<a class="back" href="#/p/${pid}">← ${esc(ctx.pl.title)}${pos >= 0 ? ` · ${pos + 1}/${ctx.pl.videos.length}` : ""}</a>`
+                       : `<a class="back" href="#/">${T("allVideos")}</a>`;
+  app.innerHTML = `${backHtml}
     <div class="player" id="wrap"><div id="yt"></div></div><h1 style="margin-top:16px">${esc(video.title)}</h1>`;
   // Plain iframe + postMessage (no youtube.com/iframe_api script, which Family Safety would block).
   const params = new URLSearchParams({ enablejsapi: 1, rel: 0, autoplay: 0, loop: 0, iv_load_policy: 3,
@@ -108,7 +138,8 @@ function showVideo(id) {
     if (state === 0) {   // ended: cover YouTube's end-screen suggestions
       stopPlayer();
       document.getElementById("wrap").innerHTML =
-        `<div class="done">${T("done")}<a class="btn" href="#/">${T("backVideos")}</a></div>`;
+        `<div class="done">${T("done")}` + (nextId ? `<a class="btn" href="#/v/${nextId}/${pid}">${T("next")}</a><div class="muted" style="font-size:15px;max-width:80%;text-align:center">${esc(allowed.get(nextId).video.title)}</div>` : "") +
+          `<a class="${nextId ? "back" : "btn"}" href="${ctx ? "#/p/" + pid : "#/"}">${ctx ? esc(ctx.pl.title) : T("backVideos")}</a></div>`;
     }
   }
   window.addEventListener("message", onMsg);

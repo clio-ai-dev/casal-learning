@@ -75,11 +75,36 @@ def build():
                 videos.append({"id": v["id"], "title": sn["title"], "published": sn["publishedAt"][:10],
                                "duration": dur, "thumb": best_thumb(sn["thumbnails"])})
         videos.sort(key=lambda x: x["published"], reverse=True)
+        keep = {v["id"] for v in videos}
+        playlists, page = [], None
+        while True:
+            p = {"part": "snippet", "channelId": ch["id"], "maxResults": 50}
+            if page: p["pageToken"] = page
+            r = get("playlists", **p)
+            for pl in r.get("items", []):
+                vids, ipage = [], None
+                while True:
+                    q = {"part": "contentDetails", "playlistId": pl["id"], "maxResults": 50}
+                    if ipage: q["pageToken"] = ipage
+                    try:
+                        ri = get("playlistItems", **q)
+                    except urllib.error.HTTPError:
+                        break
+                    for it in ri.get("items", []):
+                        vid = it["contentDetails"]["videoId"]
+                        if vid in keep and vid not in vids: vids.append(vid)
+                    ipage = ri.get("nextPageToken")
+                    if not ipage: break
+                if len(vids) >= 2:
+                    playlists.append({"id": pl["id"], "title": pl["snippet"]["title"],
+                                      "thumb": best_thumb(pl["snippet"]["thumbnails"]), "videos": vids})
+            page = r.get("nextPageToken")
+            if not page: break
         out.append({"id": ch["id"], "title": ch["snippet"]["title"],
                     "handle": ch["snippet"].get("customUrl", entry.get("handle", "")),
                     "description": ch["snippet"]["description"][:300],
-                    "thumb": best_thumb(ch["snippet"]["thumbnails"]), "videos": videos})
-        print(f"{ch['snippet']['title']}: {len(videos)} videos kept of {len(ids)}")
+                    "thumb": best_thumb(ch["snippet"]["thumbnails"]), "videos": videos, "playlists": playlists})
+        print(f"{ch['snippet']['title']}: {len(videos)} videos kept of {len(ids)}, {len(playlists)} playlists")
     path = ROOT / "docs" / "catalog.json"
     try:
         if json.loads(path.read_text()).get("channels") == out:
