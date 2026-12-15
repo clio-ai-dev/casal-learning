@@ -1,7 +1,7 @@
 #!/bin/bash
 # Rebuild the catalog and push to GitHub Pages if anything changed. Safe to run from cron.
 set -euo pipefail
-export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.npm-global/bin"
+export PATH="$HOME/.venvs/openclaw/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 cd "$(dirname "$0")"
 source "$HOME/.openclaw/workspace/.secrets.env"
 python3 build_catalog.py
@@ -13,7 +13,7 @@ git push -q "https://x-access-token:${CLIO_GITHUB_TOKEN}@github.com/clio-ai-dev/
 SITE="$HOME/repos/clio-ai-dev.github.io"
 git -C "$SITE" pull -q --rebase "https://x-access-token:${CLIO_GITHUB_TOKEN}@github.com/clio-ai-dev/clio-ai-dev.github.io.git" main
 cp docs/app.js docs/catalog.json "$SITE/"
-V=$(md5sum docs/app.js | cut -c1-8)
+V=$(md5 -q docs/app.js | cut -c1-8)
 sed "s#src=\"app.js[^\"]*\"#src=\"app.js?v=$V\"#" docs/index.html > "$SITE/index.html"
 git -C "$SITE" add index.html app.js catalog.json
 if ! git -C "$SITE" diff --cached --quiet; then
